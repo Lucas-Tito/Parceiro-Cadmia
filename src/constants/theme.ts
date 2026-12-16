@@ -15,7 +15,9 @@ export const Colors = {
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
     accent: '#208AEF',
+    accentSoft: '#E3F0FD',
     onAccent: '#ffffff',
+    border: '#E0E1E6',
     danger: '#D93036',
   },
   dark: {
@@ -25,7 +27,9 @@ export const Colors = {
     backgroundSelected: '#2E3135',
     textSecondary: '#B0B4BA',
     accent: '#3D9CF5',
+    accentSoft: '#0F2840',
     onAccent: '#ffffff',
+    border: '#2E3135',
     danger: '#FF6166',
   },
 } as const;
@@ -67,4 +71,5 @@ export const Spacing = {
   six: 64,
 } as const;
 
-export const MaxContentWidth = 800;
+/** On web the app is shown in a phone-sized column, so it reads as an app. */
+export const MaxContentWidth = 480;

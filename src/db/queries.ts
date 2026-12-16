@@ -57,6 +57,19 @@ export function listSets(db: SQLiteDatabase, exerciseId: number) {
   );
 }
 
+export type RecentSet = WorkoutSet & { exercise_name: string };
+
+/** Latest sets across all exercises, newest first, for the history tab. */
+export function listRecentSets(db: SQLiteDatabase, limit = 300) {
+  return db.getAllAsync<RecentSet>(
+    `SELECT s.*, e.name AS exercise_name
+     FROM sets s JOIN exercises e ON e.id = s.exercise_id
+     ORDER BY s.performed_at DESC, s.id DESC
+     LIMIT ?`,
+    limit
+  );
+}
+
 export async function addSet(db: SQLiteDatabase, exerciseId: number, reps: number, weight: number) {
   await db.runAsync(
     'INSERT INTO sets (exercise_id, reps, weight) VALUES (?, ?, ?)',

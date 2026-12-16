@@ -1,12 +1,13 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Button, TextField } from '@/components/ui';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { Button, Card, Stepper, tapFeedback, TextField } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import {
   addSet,
   deleteExercise,
@@ -32,7 +33,7 @@ export default function ExerciseScreen() {
   const [reps, setReps] = useState('');
   const [weight, setWeight] = useState('');
 
-  const load = useCallback(async () => {
+  const reloadSets = useCallback(async () => {
     setSets(await listSets(db, exerciseId));
   }, [db, exerciseId]);
 
@@ -59,19 +60,30 @@ export default function ExerciseScreen() {
     };
   }, [db, exerciseId]);
 
-  const lastSet = sets[0];
   const parsedReps = parseDecimal(reps);
   const parsedWeight = parseDecimal(weight);
   const canSave =
-    parsedReps !== null && Number.isInteger(parsedReps) && parsedReps > 0 &&
-    parsedWeight !== null && parsedWeight >= 0;
+    parsedReps !== null &&
+    Number.isInteger(parsedReps) &&
+    parsedReps > 0 &&
+    parsedWeight !== null &&
+    parsedWeight >= 0;
 
   const days = useMemo(() => groupByDay(sets), [sets]);
+  const todayKey = localDayKey(new Date().toISOString());
+  const today = days[0]?.key === todayKey ? days[0] : null;
+  const previousDays = today ? days.slice(1) : days;
+  // "Last time" means the last day before today: that is what you try to match or beat.
+  const lastSession = previousDays[0];
+  const bestSet = lastSession?.sets.reduce((best, s) =>
+    s.weight > best.weight || (s.weight === best.weight && s.reps > best.reps) ? s : best
+  );
 
   async function handleAddSet() {
     if (!canSave) return;
+    tapFeedback();
     await addSet(db, exerciseId, parsedReps!, parsedWeight!);
-    await load();
+    await reloadSets();
   }
 
   async function handleDeleteSet(set: WorkoutSet) {
@@ -81,7 +93,7 @@ export default function ExerciseScreen() {
     );
     if (!ok) return;
     await deleteSet(db, set.id);
-    await load();
+    await reloadSets();
   }
 
   async function handleDeleteExercise() {
@@ -101,101 +113,145 @@ export default function ExerciseScreen() {
 
   return (
     <ThemedView style={styles.screen}>
-      <Stack.Screen options={{ title: exercise.name }} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ThemedView type="backgroundElement" style={styles.card}>
-          <ThemedText type="small" themeColor="textSecondary">
-            Última série
-          </ThemedText>
-          {lastSet ? (
-            <>
-              <ThemedText type="subtitle">
-                {formatWeight(lastSet.weight)} × {lastSet.reps}
-              </ThemedText>
+      <Stack.Screen
+        options={{
+          title: exercise.name,
+          headerRight: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Apagar exercício"
+              hitSlop={10}
+              style={styles.headerButton}
+              onPress={handleDeleteExercise}>
+              <Ionicons name="trash-outline" size={22} color={theme.danger} />
+            </Pressable>
+          ),
+        }}
+      />
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Card highlight style={styles.hero}>
+            <ThemedText type="small" style={{ color: theme.accent }}>
+              {lastSession ? `Última vez · ${formatDay(lastSession.sets[0].performed_at)}` : 'Primeira vez'}
+            </ThemedText>
+            {bestSet ? (
+              <>
+                <ThemedText style={styles.heroValue}>
+                  {formatWeight(bestSet.weight)} × {bestSet.reps}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {lastSession!.sets.map((s) => `${formatWeight(s.weight)}×${s.reps}`).join('  ·  ')}
+                </ThemedText>
+              </>
+            ) : (
               <ThemedText type="small" themeColor="textSecondary">
-                {formatDay(lastSet.performed_at)}
+                {today
+                  ? 'No próximo treino, o que você fizer hoje aparece aqui para servir de meta.'
+                  : 'Registre a primeira série abaixo. No próximo treino, o peso e as repetições aparecem aqui.'}
               </ThemedText>
-            </>
-          ) : (
-            <ThemedText>Nenhuma série ainda.</ThemedText>
-          )}
-        </ThemedView>
+            )}
+          </Card>
 
-        <View style={styles.section}>
-          <ThemedText type="smallBold">Registrar série</ThemedText>
-          <View style={styles.formRow}>
-            <View style={styles.field}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Peso (kg)
-              </ThemedText>
-              <TextField
+          <View style={styles.section}>
+            <View style={styles.steppers}>
+              <Stepper
+                label="Peso"
+                unit="kg"
                 value={weight}
                 onChangeText={setWeight}
+                step={2.5}
                 keyboardType="decimal-pad"
-                placeholder="0"
-                selectTextOnFocus
               />
-            </View>
-            <View style={styles.field}>
-              <ThemedText type="small" themeColor="textSecondary">
-                Repetições
-              </ThemedText>
-              <TextField
+              <Stepper
+                label="Repetições"
                 value={reps}
                 onChangeText={setReps}
+                step={1}
+                min={1}
                 keyboardType="number-pad"
-                placeholder="0"
-                selectTextOnFocus
               />
             </View>
+            <Button
+              label="Registrar série"
+              icon="checkmark"
+              size="large"
+              onPress={handleAddSet}
+              disabled={!canSave}
+            />
           </View>
-          <Button label="Registrar" onPress={handleAddSet} disabled={!canSave} />
-        </View>
 
-        <View style={styles.section}>
-          <ThemedText type="smallBold">Anotações</ThemedText>
-          <TextField
-            value={notes}
-            onChangeText={setNotes}
-            onBlur={() => updateExerciseNotes(db, exercise.id, notes)}
-            placeholder="Ajuste do banco, pegada, como foi a execução…"
-            multiline
-            style={styles.notes}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <ThemedText type="smallBold">Histórico</ThemedText>
-          {days.length === 0 && (
-            <ThemedText type="small" themeColor="textSecondary">
-              As séries registradas aparecem aqui.
-            </ThemedText>
+          {today && (
+            <View style={styles.section}>
+              <ThemedText type="smallBold">Hoje</ThemedText>
+              <Card>
+                {today.sets.map((set, index) => (
+                  <SetRow
+                    key={set.id}
+                    set={set}
+                    number={index + 1}
+                    onDelete={() => handleDeleteSet(set)}
+                  />
+                ))}
+              </Card>
+            </View>
           )}
-          {days.map((day) => (
-            <ThemedView key={day.key} type="backgroundElement" style={styles.card}>
-              <ThemedText type="smallBold">{formatDay(day.sets[0].performed_at)}</ThemedText>
-              {day.sets.map((set) => (
-                <View key={set.id} style={styles.setRow}>
-                  <ThemedText>
-                    {formatWeight(set.weight)} × {set.reps}
-                  </ThemedText>
-                  <Pressable
-                    accessibilityLabel="Apagar série"
-                    hitSlop={8}
-                    onPress={() => handleDeleteSet(set)}>
-                    <ThemedText type="small" style={{ color: theme.danger }}>
-                      Apagar
-                    </ThemedText>
-                  </Pressable>
-                </View>
-              ))}
-            </ThemedView>
-          ))}
-        </View>
 
-        <Button label="Apagar exercício" variant="ghost" onPress={handleDeleteExercise} />
-      </ScrollView>
+          <View style={styles.section}>
+            <ThemedText type="smallBold">Anotações</ThemedText>
+            <TextField
+              value={notes}
+              onChangeText={setNotes}
+              onBlur={() => updateExerciseNotes(db, exercise.id, notes)}
+              placeholder="Ajuste do banco, pegada, como foi a execução…"
+              multiline
+              style={styles.notes}
+            />
+          </View>
+
+          {previousDays.length > 0 && (
+            <View style={styles.section}>
+              <ThemedText type="smallBold">Histórico</ThemedText>
+              {previousDays.map((day) => (
+                <Card key={day.key}>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {formatDay(day.sets[0].performed_at)}
+                  </ThemedText>
+                  {day.sets.map((set, index) => (
+                    <SetRow
+                      key={set.id}
+                      set={set}
+                      number={index + 1}
+                      onDelete={() => handleDeleteSet(set)}
+                    />
+                  ))}
+                </Card>
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </ThemedView>
+  );
+}
+
+function SetRow({ set, number, onDelete }: { set: WorkoutSet; number: number; onDelete: () => void }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.setRow}>
+      <View style={[styles.setNumber, { backgroundColor: theme.background }]}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {number}
+        </ThemedText>
+      </View>
+      <ThemedText style={styles.setText}>
+        {formatWeight(set.weight)} × {set.reps}
+      </ThemedText>
+      <Pressable accessibilityRole="button" accessibilityLabel="Apagar série" hitSlop={8} onPress={onDelete}>
+        <Ionicons name="close-circle-outline" size={20} color={theme.textSecondary} />
+      </Pressable>
+    </View>
   );
 }
 
@@ -214,25 +270,25 @@ function groupByDay(sets: WorkoutSet[]) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: {
-    padding: Spacing.three,
-    gap: Spacing.four,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-  },
-  card: {
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    gap: Spacing.one,
-  },
+  headerButton: { paddingHorizontal: Spacing.two },
+  content: { padding: Spacing.three, gap: Spacing.four, paddingBottom: Spacing.six },
+  hero: { padding: Spacing.four, gap: Spacing.two },
+  heroValue: { fontSize: 34, lineHeight: 40, fontWeight: '800' },
   section: { gap: Spacing.two },
-  formRow: { flexDirection: 'row', gap: Spacing.two },
-  field: { flex: 1, gap: Spacing.one },
-  notes: { minHeight: 80, textAlignVertical: 'top' },
+  steppers: { flexDirection: 'row', gap: Spacing.two },
+  notes: { minHeight: 90, textAlignVertical: 'top' },
   setRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: Spacing.three,
+    paddingVertical: Spacing.one,
   },
+  setNumber: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  setText: { flex: 1, fontWeight: '600' },
 });
