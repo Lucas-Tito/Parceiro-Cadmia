@@ -5,3 +5,17 @@ Quero fazer um app provavelmente me react native pra ser mais compativel pra aju
 Era legal incluir uma experiência parecida com o que tem lá no notion de treinos. https://app.notion.com/p/Fitness-11200bc98d3f80c693e8cfe84df88d4d?pvs=11
 
 Precisa funcionar offline.
+
+## Rodando
+
+App em [Expo](https://docs.expo.dev) (React Native), sem Android Studio.
+
+```bash
+npm install
+npx expo start          # aperte "w" para abrir no navegador
+```
+
+- **Navegador:** `npx expo start --web` abre em http://localhost:8081. Os dados ficam num SQLite dentro do navegador; só uma aba do app por vez consegue abrir o banco.
+- **Celular:** instale o app **Expo Go** (Play Store), conecte na mesma rede Wi-Fi do computador e leia o QR code do terminal. Se a rede bloquear, use `npx expo start --tunnel`.
+
+Os dados ficam só no aparelho (SQLite local), então o app funciona offline.
