@@ -111,6 +111,7 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
     });
   }
 
-  // While the app is in development, start from the workouts kept in Notion.
-  if (__DEV__) await seedFromNotionIfEmpty(db);
+  // A brand-new database starts from the workouts kept in Notion, so the app is not
+  // empty on first use. Only on creation: if the user later deletes everything, it stays deleted.
+  if (current === 0) await seedFromNotionIfEmpty(db);
 }
