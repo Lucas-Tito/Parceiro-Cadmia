@@ -20,6 +20,18 @@ npx expo start          # aperte "w" para abrir no navegador
 
 Os dados ficam só no aparelho (SQLite local), então o app funciona offline.
 
+### Instalar no celular (APK)
+
+O Expo Go só serve para desenvolver (depende do computador ligado). Para ter o app instalado de verdade, baixe o APK da [última release](https://github.com/Lucas-Tito/Parceiro-Cadmia/releases/latest) no celular e instale.
+
+Para gerar um APK novo, sem instalar o kit do Android na máquina (tudo roda num container Docker):
+
+```bash
+./scripts/build-apk.sh        # o APK sai em ./out/
+```
+
+Antes de cada release, suba `expo.version` e `expo.android.versionCode` no `app.json`. A chave de assinatura fica em `~/.config/parceiro-cadmia` (fora do repositório). **Guarde uma cópia dela**: sem a mesma chave, um APK novo não atualiza o app instalado, e reinstalar apaga os treinos salvos no celular.
+
 ### Dados de desenvolvimento
 
 Os dados do Notion são só o ponto de partida: divisões, treinos e exercícios podem ser criados, editados e apagados no próprio app. Um banco novo (primeira vez que o app abre) é preenchido com o conteúdo da página Fitness do Notion (`src/db/seed-notion.ts`): os grupos musculares e as dicas de execução de "Exercícios", e as divisões de 3 e 4 dias. A de 4 dias fica ativa. Os pesos dela entram como séries registradas em 10/10/2024, a última edição da página. Exercícios já criados à mão com o mesmo nome são aproveitados, com o histórico deles. As imagens do Notion não foram trazidas. Para recarregar do zero no navegador, apague os dados do site (DevTools → Application → Clear site data).

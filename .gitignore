@@ -44,3 +44,6 @@ example
 
 # Playwright MCP (browser tests)
 .playwright-mcp/
+
+# APK gerado por scripts/build-apk.sh
+/out
