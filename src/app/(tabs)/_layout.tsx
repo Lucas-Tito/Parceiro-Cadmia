@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router/tabs';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme';
 
@@ -9,16 +9,21 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerShadowVisible: false,
-        headerTitleStyle: { fontSize: 22, fontWeight: '700' },
-        tabBarActiveTintColor: theme.accent,
+        // Each tab draws its own large page title, Notion style.
+        headerShown: false,
+        tabBarActiveTintColor: theme.text,
         tabBarInactiveTintColor: theme.textSecondary,
         // On web there is no safe-area inset, so the bar gets its own bottom padding.
         tabBarStyle: [
-          { borderTopColor: theme.border },
+          {
+            backgroundColor: theme.background,
+            borderTopColor: theme.border,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            elevation: 0,
+          },
           Platform.OS === 'web' && { height: 64, paddingBottom: 8, paddingTop: 6 },
         ],
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       }}>
       <Tabs.Screen
         name="index"

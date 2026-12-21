@@ -6,11 +6,11 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Card, tapFeedback } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Callout, Heading, PageTitle, Rule, tapFeedback } from '@/components/ui';
+import { Fonts, Spacing } from '@/constants/theme';
 import { listPlanItems, listPlans, setActivePlan, type Plan, type WorkoutItem } from '@/db/queries';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDay, formatWeight } from '@/utils/format';
+import { formatNumber, isToday } from '@/utils/format';
 
 type Workout = {
   id: number;
@@ -62,153 +62,138 @@ export default function WorkoutsScreen() {
     await load();
   }
 
-  if (plans.length === 0) {
-    return (
-      <ThemedView style={styles.empty}>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
-          Nenhum treino cadastrado ainda.
-        </ThemedText>
-      </ThemedView>
-    );
-  }
-
   return (
     <ThemedView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        {plans.length > 1 && (
-          <View style={styles.planRow}>
-            {plans.map((plan) => (
-              <PlanChip key={plan.id} plan={plan} onPress={() => choosePlan(plan)} />
-            ))}
-          </View>
+        <View>
+          <PageTitle top>Treinos</PageTitle>
+          {plans.length > 1 && (
+            <View style={styles.planRow}>
+              {plans.map((plan) => (
+                <PlanTab key={plan.id} plan={plan} onPress={() => choosePlan(plan)} />
+              ))}
+            </View>
+          )}
+        </View>
+        {plans.length === 0 && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Nenhum treino cadastrado ainda.
+          </ThemedText>
         )}
         {workouts.map((workout) => (
-          <WorkoutCard key={workout.id} workout={workout} />
+          <WorkoutBlock key={workout.id} workout={workout} />
         ))}
       </ScrollView>
     </ThemedView>
   );
 }
 
-function PlanChip({ plan, onPress }: { plan: Plan; onPress: () => void }) {
+function PlanTab({ plan, onPress }: { plan: Plan; onPress: () => void }) {
   const theme = useTheme();
   const selected = Boolean(plan.active);
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole="tab"
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[
-        styles.chip,
-        selected
-          ? { backgroundColor: theme.accent, borderColor: theme.accent }
-          : { borderColor: theme.border },
-      ]}>
-      <ThemedText type="smallBold" style={{ color: selected ? theme.onAccent : theme.text }}>
+      style={[styles.planTab, { borderBottomColor: selected ? theme.text : 'transparent' }]}>
+      <ThemedText type="smallBold" themeColor={selected ? 'text' : 'textSecondary'}>
         {plan.name}
       </ThemedText>
     </Pressable>
   );
 }
 
-function WorkoutCard({ workout }: { workout: Workout }) {
+function WorkoutBlock({ workout }: { workout: Workout }) {
   const theme = useTheme();
+  const doneCount = workout.items.filter(
+    (item) => item.last_performed_at && isToday(item.last_performed_at)
+  ).length;
   return (
     <View style={styles.workout}>
       <View style={styles.workoutHeader}>
-        <View style={[styles.letter, { backgroundColor: theme.accentSoft }]}>
-          {workout.letter ? (
-            <ThemedText style={[styles.letterText, { color: theme.accent }]}>{workout.letter}</ThemedText>
-          ) : (
-            <Ionicons name="repeat" size={18} color={theme.accent} />
-          )}
-        </View>
-        <ThemedText type="default" style={styles.workoutName}>
-          {workout.name}
-        </ThemedText>
+        {workout.letter ? (
+          <ThemedText style={[styles.workoutLetter, { color: theme.textSecondary }]}>
+            {workout.letter}
+          </ThemedText>
+        ) : null}
+        <ThemedText style={styles.workoutName}>{workout.name}</ThemedText>
+        {doneCount > 0 && (
+          <ThemedText type="small" style={{ color: theme.accent }}>
+            {doneCount}/{workout.items.length} hoje
+          </ThemedText>
+        )}
       </View>
-      {workout.notes ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          {workout.notes}
-        </ThemedText>
-      ) : null}
-      <Card style={styles.list}>
-        {workout.items.map((item, index) => (
-          <ItemRow key={item.item_id} item={item} first={index === 0} />
+      {workout.notes ? <Callout>{workout.notes}</Callout> : null}
+      <View>
+        <View style={styles.tableHeader}>
+          <Heading style={styles.colName}>Exercício</Heading>
+          <Heading style={styles.colScheme}>Séries</Heading>
+          <Heading style={styles.colLast}>Último</Heading>
+        </View>
+        <Rule />
+        {workout.items.map((item) => (
+          <View key={item.item_id}>
+            <ItemRow item={item} />
+            <Rule />
+          </View>
         ))}
-      </Card>
+      </View>
     </View>
   );
 }
 
-function ItemRow({ item, first }: { item: WorkoutItem; first: boolean }) {
+function ItemRow({ item }: { item: WorkoutItem }) {
   const theme = useTheme();
-  const target =
-    item.target_sets && item.target_reps ? `${item.target_sets}×${item.target_reps}` : null;
-  const detail = [target, item.note].filter(Boolean).join(' · ');
+  const scheme = item.target_sets && item.target_reps ? `${item.target_sets}×${item.target_reps}` : '—';
+  const doneToday = Boolean(item.last_performed_at && isToday(item.last_performed_at));
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: item.exercise_id } })}
-      style={({ pressed }) => [
-        styles.row,
-        !first && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth },
-        pressed && { opacity: 0.6 },
-      ]}>
-      <View style={styles.rowBody}>
-        <ThemedText style={styles.rowTitle} numberOfLines={1}>
-          {item.exercise_name}
-        </ThemedText>
-        {detail ? (
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.backgroundElement }]}>
+      <View style={styles.colName}>
+        <View style={styles.nameLine}>
+          {doneToday && <Ionicons name="checkmark-circle" size={16} color={theme.accent} />}
+          <ThemedText style={styles.itemName}>{item.exercise_name}</ThemedText>
+        </View>
+        {item.note ? (
           <ThemedText type="small" themeColor="textSecondary">
-            {detail}
+            {item.note}
           </ThemedText>
         ) : null}
       </View>
-      {item.last_weight !== null && item.last_performed_at !== null ? (
-        <View style={styles.rowLast}>
-          <ThemedText style={styles.rowWeight}>{formatWeight(item.last_weight)}</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {formatDay(item.last_performed_at)}
-          </ThemedText>
-        </View>
-      ) : null}
-      <Ionicons name="chevron-forward" size={16} color={theme.textSecondary} />
+      <ThemedText type="small" themeColor="textSecondary" style={[styles.colScheme, styles.tabular]}>
+        {scheme}
+      </ThemedText>
+      <ThemedText type="small" style={[styles.colLast, styles.tabular]}>
+        {item.last_weight === null ? '—' : `${formatNumber(item.last_weight)} kg`}
+      </ThemedText>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: Spacing.three, gap: Spacing.four, paddingBottom: Spacing.six },
-  planRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  workout: { gap: Spacing.two },
-  workoutHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  letter: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  letterText: { fontWeight: '800', fontSize: 16 },
-  workoutName: { fontWeight: '700', flex: 1 },
-  list: { paddingVertical: 0 },
+  content: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.six, gap: Spacing.five },
+  planRow: { flexDirection: 'row', gap: Spacing.three, marginTop: Spacing.two },
+  planTab: { paddingVertical: Spacing.one, borderBottomWidth: 2 },
+  workout: { gap: Spacing.three },
+  workoutHeader: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
+  workoutLetter: { fontFamily: Fonts.serif, fontSize: 22, lineHeight: 28, fontWeight: '700' },
+  workoutName: { fontFamily: Fonts.serif, fontSize: 22, lineHeight: 28, fontWeight: '700', flex: 1 },
+  tableHeader: { flexDirection: 'row', gap: Spacing.two, paddingBottom: Spacing.two },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingVertical: Spacing.three,
+    paddingVertical: Spacing.two + 2,
+    marginHorizontal: -Spacing.two,
+    paddingHorizontal: Spacing.two,
   },
-  rowBody: { flex: 1, gap: Spacing.half },
-  rowTitle: { fontWeight: '600' },
-  rowLast: { alignItems: 'flex-end' },
-  rowWeight: { fontWeight: '700' },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
-  emptyText: { textAlign: 'center' },
+  colName: { flex: 1, gap: 2 },
+  colScheme: { width: 52 },
+  colLast: { width: 64, textAlign: 'right' },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  itemName: { fontSize: 15, lineHeight: 22 },
+  tabular: { fontVariant: ['tabular-nums'] },
 });

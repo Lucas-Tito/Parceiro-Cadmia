@@ -7,30 +7,31 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+// Notebook-like palette: warm paper, ink text, thin rules and a single accent.
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
-    accent: '#208AEF',
-    accentSoft: '#E3F0FD',
+    text: '#37352F',
+    background: '#FBFAF7',
+    backgroundElement: '#F1F0EC',
+    backgroundSelected: '#E8E6E1',
+    textSecondary: '#8A8883',
+    accent: '#2F6FD0',
+    accentSoft: '#E9F0FA',
     onAccent: '#ffffff',
-    border: '#E0E1E6',
-    danger: '#D93036',
+    border: '#E6E4DF',
+    danger: '#D44C47',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
-    accent: '#3D9CF5',
-    accentSoft: '#0F2840',
+    text: '#E6E5E2',
+    background: '#191918',
+    backgroundElement: '#242422',
+    backgroundSelected: '#2E2E2B',
+    textSecondary: '#9B9A96',
+    accent: '#6A9EE8',
+    accentSoft: '#1D2633',
     onAccent: '#ffffff',
-    border: '#2E3135',
-    danger: '#FF6166',
+    border: '#2F2F2C',
+    danger: '#F0706A',
   },
 } as const;
 

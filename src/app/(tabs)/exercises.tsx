@@ -6,11 +6,11 @@ import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomSheet, Button, Card, Fab, TextField } from '@/components/ui';
+import { BottomSheet, Button, Heading, PageTitle, Rule, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { createExercise, listExercises, type ExerciseSummary } from '@/db/queries';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDay, formatWeight } from '@/utils/format';
+import { formatDay, formatNumber } from '@/utils/format';
 
 export default function ExercisesScreen() {
   const db = useSQLiteContext();
@@ -61,15 +61,31 @@ export default function ExercisesScreen() {
         sections={sections}
         keyExtractor={(item) => String(item.id)}
         stickySectionHeadersEnabled={false}
-        ListEmptyComponent={<EmptyState onAdd={() => setAdding(true)} />}
-        renderSectionHeader={({ section }) => (
-          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.sectionTitle}>
-            {section.title}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <PageTitle top>Exercícios</PageTitle>
+            <Button
+              variant="quiet"
+              icon="add"
+              label="Novo exercício"
+              onPress={() => setAdding(true)}
+            />
+          </View>
+        }
+        ListEmptyComponent={
+          <ThemedText type="small" themeColor="textSecondary">
+            Nenhum exercício ainda. Cadastre os exercícios do seu treino para registrar peso e
+            repetições.
           </ThemedText>
+        }
+        renderSectionHeader={({ section }) => (
+          <View style={styles.sectionHeader}>
+            <Heading>{section.title}</Heading>
+          </View>
         )}
-        renderItem={({ item }) => <ExerciseCard item={item} />}
+        renderItem={({ item }) => <ExerciseRow item={item} />}
+        ItemSeparatorComponent={Rule}
       />
-      {exercises.length > 0 && <Fab label="Novo exercício" onPress={() => setAdding(true)} />}
 
       <BottomSheet visible={adding} onClose={closeSheet} title="Novo exercício">
         <TextField
@@ -81,98 +97,51 @@ export default function ExercisesScreen() {
           onSubmitEditing={handleAdd}
           returnKeyType="done"
         />
-        <Button label="Adicionar" size="large" onPress={handleAdd} disabled={!newName.trim()} />
+        <Button label="Adicionar" onPress={handleAdd} disabled={!newName.trim()} />
       </BottomSheet>
     </ThemedView>
   );
 }
 
-function ExerciseCard({ item }: { item: ExerciseSummary }) {
+function ExerciseRow({ item }: { item: ExerciseSummary }) {
   const theme = useTheme();
   const hasSet = item.last_weight !== null && item.last_performed_at !== null;
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: item.id } })}
-      style={({ pressed }) => pressed && { opacity: 0.7, transform: [{ scale: 0.99 }] }}>
-      <Card style={styles.card}>
-        <View style={[styles.cardIcon, { backgroundColor: theme.accentSoft }]}>
-          <Ionicons name="barbell" size={22} color={theme.accent} />
-        </View>
-        <View style={styles.cardBody}>
-          <ThemedText type="default" style={styles.cardTitle} numberOfLines={1}>
-            {item.name}
-          </ThemedText>
-          {hasSet ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {formatDay(item.last_performed_at!)}
-            </ThemedText>
-          ) : (
-            <ThemedText type="small" themeColor="textSecondary">
-              Nenhuma série ainda
-            </ThemedText>
-          )}
-        </View>
-        {hasSet && (
-          <View style={styles.cardLast}>
-            <ThemedText style={styles.cardWeight}>{formatWeight(item.last_weight!)}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {item.last_reps} reps
-            </ThemedText>
-          </View>
-        )}
-        <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
-      </Card>
-    </Pressable>
-  );
-}
-
-function EmptyState({ onAdd }: { onAdd: () => void }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.empty}>
-      <View style={[styles.emptyIcon, { backgroundColor: theme.accentSoft }]}>
-        <Ionicons name="barbell" size={40} color={theme.accent} />
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.backgroundElement }]}>
+      <View style={styles.rowBody}>
+        <ThemedText style={styles.rowTitle} numberOfLines={1}>
+          {item.name}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {hasSet ? formatDay(item.last_performed_at!) : 'Nenhuma série ainda'}
+        </ThemedText>
       </View>
-      <ThemedText type="default" style={styles.cardTitle}>
-        Nenhum exercício ainda
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
-        Cadastre os exercícios do seu treino para registrar peso e repetições.
-      </ThemedText>
-      <Button label="Adicionar exercício" icon="add" onPress={onAdd} />
-    </View>
+      {hasSet && (
+        <ThemedText type="small" style={styles.tabular}>
+          {formatNumber(item.last_weight!)} kg × {item.last_reps}
+        </ThemedText>
+      )}
+      <Ionicons name="chevron-forward" size={16} color={theme.textSecondary} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: Spacing.three, gap: Spacing.two, paddingBottom: 120, flexGrow: 1 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  cardIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+  content: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.six, flexGrow: 1 },
+  header: { paddingBottom: Spacing.two },
+  sectionHeader: { paddingTop: Spacing.four, paddingBottom: Spacing.two },
+  row: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardBody: { flex: 1, gap: Spacing.half },
-  cardTitle: { fontWeight: '700' },
-  sectionTitle: { marginTop: Spacing.two, textTransform: 'uppercase', letterSpacing: 0.5 },
-  cardLast: { alignItems: 'flex-end' },
-  cardWeight: { fontWeight: '700', fontSize: 17 },
-  empty: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.two + 2,
+    marginHorizontal: -Spacing.two,
+    paddingHorizontal: Spacing.two,
   },
-  emptyIcon: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyText: { textAlign: 'center' },
+  rowBody: { flex: 1, gap: 2 },
+  rowTitle: { fontSize: 15, lineHeight: 22 },
+  tabular: { fontVariant: ['tabular-nums'] },
 });

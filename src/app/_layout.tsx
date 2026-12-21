@@ -25,7 +25,13 @@ export default function RootLayout() {
       }}>
       <PhoneFrame backdrop={colors.backgroundElement} border={colors.border}>
         <DatabaseProvider>
-          <Stack screenOptions={{ headerShadowVisible: false }}>
+          <Stack
+            screenOptions={{
+              headerShadowVisible: false,
+              headerTintColor: colors.text,
+              headerStyle: { backgroundColor: colors.background },
+              contentStyle: { backgroundColor: colors.background },
+            }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Início' }} />
             <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
           </Stack>

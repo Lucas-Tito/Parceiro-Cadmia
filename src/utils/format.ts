@@ -6,8 +6,17 @@ export function parseDecimal(text: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
+/** "22,5" — the number alone, for tables whose column already says kg. */
+export function formatNumber(value: number) {
+  return value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+}
+
 export function formatWeight(weight: number) {
-  return `${weight.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} kg`;
+  return `${formatNumber(weight)} kg`;
+}
+
+export function isToday(iso: string) {
+  return localDayKey(iso) === localDayKey(new Date().toISOString());
 }
 
 /** Calendar day in the device's local time, e.g. "2026-12-16", used to group sets. */

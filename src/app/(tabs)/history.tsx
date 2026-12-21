@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo, useState } from 'react';
@@ -6,11 +5,11 @@ import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Card } from '@/components/ui';
+import { Heading, PageTitle, Rule } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { listRecentSets, type RecentSet } from '@/db/queries';
 import { useTheme } from '@/hooks/use-theme';
-import { formatDay, formatWeight, localDayKey } from '@/utils/format';
+import { formatDay, formatNumber, localDayKey } from '@/utils/format';
 
 type ExerciseOfDay = { exerciseId: number; name: string; sets: RecentSet[] };
 type Day = { key: string; title: string; data: ExerciseOfDay[] };
@@ -34,56 +33,42 @@ export default function HistoryScreen() {
         contentContainerStyle={styles.content}
         keyExtractor={(item) => String(item.exerciseId)}
         stickySectionHeadersEnabled={false}
+        ListHeaderComponent={<PageTitle top>Histórico</PageTitle>}
         renderSectionHeader={({ section }) => (
-          <ThemedText type="smallBold" themeColor="textSecondary" style={styles.dayTitle}>
-            {section.title.toUpperCase()}
-          </ThemedText>
+          <View style={styles.dayHeader}>
+            <Heading>{section.title}</Heading>
+          </View>
         )}
-        renderItem={({ item }) => <ExerciseOfDayCard item={item} />}
-        ListEmptyComponent={<EmptyHistory />}
+        renderItem={({ item }) => <ExerciseOfDayRow item={item} />}
+        ItemSeparatorComponent={Rule}
+        ListEmptyComponent={
+          <ThemedText type="small" themeColor="textSecondary">
+            As séries que você registrar aparecem aqui, separadas por dia.
+          </ThemedText>
+        }
       />
     </ThemedView>
   );
 }
 
-function ExerciseOfDayCard({ item }: { item: ExerciseOfDay }) {
+function ExerciseOfDayRow({ item }: { item: ExerciseOfDay }) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: item.exerciseId } })}
-      style={({ pressed }) => pressed && { opacity: 0.7 }}>
-      <Card style={styles.card}>
-        <View style={styles.cardHeader}>
-          <ThemedText style={styles.cardTitle} numberOfLines={1}>
-            {item.name}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {item.sets.length} {item.sets.length === 1 ? 'série' : 'séries'}
-          </ThemedText>
-        </View>
-        <View style={styles.chips}>
-          {item.sets.map((set) => (
-            <View key={set.id} style={[styles.chip, { backgroundColor: theme.background }]}>
-              <ThemedText type="small">
-                {formatWeight(set.weight)} × {set.reps}
-              </ThemedText>
-            </View>
-          ))}
-        </View>
-      </Card>
-    </Pressable>
-  );
-}
-
-function EmptyHistory() {
-  const theme = useTheme();
-  return (
-    <View style={styles.empty}>
-      <Ionicons name="time-outline" size={44} color={theme.textSecondary} />
-      <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
-        As séries que você registrar aparecem aqui, separadas por dia.
+      style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.backgroundElement }]}>
+      <View style={styles.rowHeader}>
+        <ThemedText style={styles.rowTitle} numberOfLines={1}>
+          {item.name}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {item.sets.length} {item.sets.length === 1 ? 'série' : 'séries'}
+        </ThemedText>
+      </View>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.tabular}>
+        {item.sets.map((set) => `${formatNumber(set.weight)} kg × ${set.reps}`).join('   ·   ')}
       </ThemedText>
-    </View>
+    </Pressable>
   );
 }
 
@@ -109,13 +94,15 @@ function groupByDayAndExercise(sets: RecentSet[]): Day[] {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: Spacing.three, gap: Spacing.two, paddingBottom: Spacing.six, flexGrow: 1 },
-  dayTitle: { marginTop: Spacing.three, letterSpacing: 0.5 },
-  card: { gap: Spacing.two },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardTitle: { fontWeight: '700', flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
-  chip: { paddingVertical: Spacing.one, paddingHorizontal: Spacing.two + Spacing.one, borderRadius: 10 },
-  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.three },
-  emptyText: { textAlign: 'center', paddingHorizontal: Spacing.five },
+  content: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.six, flexGrow: 1 },
+  dayHeader: { paddingTop: Spacing.four, paddingBottom: Spacing.two },
+  row: {
+    gap: 2,
+    paddingVertical: Spacing.two + 2,
+    marginHorizontal: -Spacing.two,
+    paddingHorizontal: Spacing.two,
+  },
+  rowHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  rowTitle: { flex: 1, fontSize: 15, lineHeight: 22 },
+  tabular: { fontVariant: ['tabular-nums'] },
 });
