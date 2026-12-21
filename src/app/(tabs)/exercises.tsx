@@ -6,7 +6,8 @@ import { Pressable, SectionList, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomSheet, Button, Heading, PageTitle, Rule, TextField } from '@/components/ui';
+import { ExerciseSheet } from '@/components/exercise-sheet';
+import { Button, Heading, PageTitle, Rule } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { createExercise, listExercises, type ExerciseSummary } from '@/db/queries';
 import { useTheme } from '@/hooks/use-theme';
@@ -14,10 +15,8 @@ import { formatDay, formatNumber } from '@/utils/format';
 
 export default function ExercisesScreen() {
   const db = useSQLiteContext();
-  const theme = useTheme();
   const [exercises, setExercises] = useState<ExerciseSummary[]>([]);
   const [adding, setAdding] = useState(false);
-  const [newName, setNewName] = useState('');
 
   // The query already orders by muscle group, so consecutive rows form each section.
   const sections = useMemo(() => {
@@ -41,15 +40,9 @@ export default function ExercisesScreen() {
     }, [load])
   );
 
-  function closeSheet() {
+  async function handleAdd(name: string, groupId: number | null) {
+    const id = await createExercise(db, name, groupId);
     setAdding(false);
-    setNewName('');
-  }
-
-  async function handleAdd() {
-    if (!newName.trim()) return;
-    const id = await createExercise(db, newName);
-    closeSheet();
     await load();
     router.push({ pathname: '/exercise/[id]', params: { id } });
   }
@@ -87,18 +80,13 @@ export default function ExercisesScreen() {
         ItemSeparatorComponent={Rule}
       />
 
-      <BottomSheet visible={adding} onClose={closeSheet} title="Novo exercício">
-        <TextField
-          style={{ backgroundColor: theme.background }}
-          autoFocus
-          placeholder="Ex.: Supino reto, Agachamento livre"
-          value={newName}
-          onChangeText={setNewName}
-          onSubmitEditing={handleAdd}
-          returnKeyType="done"
-        />
-        <Button label="Adicionar" onPress={handleAdd} disabled={!newName.trim()} />
-      </BottomSheet>
+      <ExerciseSheet
+        visible={adding}
+        title="Novo exercício"
+        submitLabel="Adicionar"
+        onClose={() => setAdding(false)}
+        onSubmit={handleAdd}
+      />
     </ThemedView>
   );
 }

@@ -68,6 +68,7 @@ const EXERCISES: SeedExercise[] = [
     ],
   },
   { name: 'Extensão de Ombro', group: 'Costas' },
+  { name: 'Barra Fixa', group: 'Costas' },
   { name: 'Remada Convergente', group: 'Costas' },
   {
     name: 'Remada Sentada Articulada',
@@ -332,6 +333,7 @@ const PLANS: SeedPlan[] = [
             note: 'Unilateral: não puxar tão próximo do corpo; cotovelo para baixo.',
           },
           { exercise: 'Crucifixo Inverso', weight: 20, sets: 3, reps: 10 },
+          { exercise: 'Barra Fixa' },
           { exercise: 'Rosca Direta', weight: 10, sets: 4, reps: 10 },
           { exercise: 'Rosca Martelo', weight: 6, sets: 3, reps: 12, note: 'Peso de cada lado (6 + 6).' },
         ],

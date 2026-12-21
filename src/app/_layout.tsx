@@ -34,6 +34,7 @@ export default function RootLayout() {
             }}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Início' }} />
             <Stack.Screen name="exercise/[id]" options={{ title: '' }} />
+            <Stack.Screen name="workout/[id]" options={{ title: '' }} />
           </Stack>
         </DatabaseProvider>
       </PhoneFrame>

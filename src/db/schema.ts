@@ -69,6 +69,32 @@ const MIGRATIONS: string[] = [
   CREATE INDEX workout_exercises_workout ON workout_exercises (workout_id, position);
   CREATE INDEX workout_exercises_exercise ON workout_exercises (exercise_id);
   `,
+  // v3: pull-up bar (calisthenics) in the back group and in workout A of the 4-day division,
+  // right after the back exercises. Only touches databases that already have that data.
+  `
+  INSERT INTO exercises (name, muscle_group_id)
+  SELECT 'Barra Fixa', id FROM muscle_groups
+  WHERE name = 'Costas'
+    AND NOT EXISTS (SELECT 1 FROM exercises WHERE lower(name) = 'barra fixa');
+
+  CREATE TEMP TABLE barra_target AS
+  SELECT w.id AS workout_id, e.id AS exercise_id, 5 AS position
+  FROM workouts w
+  JOIN plans p ON p.id = w.plan_id
+  JOIN exercises e ON lower(e.name) = 'barra fixa'
+  WHERE p.name = 'Divisão 4 Dias' AND w.letter = 'A'
+    AND NOT EXISTS (
+      SELECT 1 FROM workout_exercises x WHERE x.workout_id = w.id AND x.exercise_id = e.id
+    );
+
+  UPDATE workout_exercises SET position = position + 1
+  WHERE workout_id IN (SELECT workout_id FROM barra_target) AND position >= 5;
+
+  INSERT INTO workout_exercises (workout_id, exercise_id, position)
+  SELECT workout_id, exercise_id, position FROM barra_target;
+
+  DROP TABLE barra_target;
+  `,
 ];
 
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {

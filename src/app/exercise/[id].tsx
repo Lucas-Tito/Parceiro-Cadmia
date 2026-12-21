@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 
+import { ExerciseSheet } from '@/components/exercise-sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import {
@@ -33,6 +34,7 @@ import {
   getExercise,
   listActiveTargets,
   listSets,
+  updateExercise,
   updateExerciseNotes,
   type Exercise,
   type ExerciseTarget,
@@ -58,6 +60,13 @@ export default function ExerciseScreen() {
   // Values typed in rows that are not done yet, by row index.
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [extraRows, setExtraRows] = useState(0);
+  const [editing, setEditing] = useState(false);
+
+  async function handleEdit(name: string, groupId: number | null) {
+    await updateExercise(db, exerciseId, name, groupId);
+    setEditing(false);
+    setExercise(await getExercise(db, exerciseId));
+  }
 
   const reloadSets = useCallback(async () => {
     setSets(await listSets(db, exerciseId));
@@ -176,14 +185,24 @@ export default function ExerciseScreen() {
         options={{
           title: '',
           headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Apagar exercício"
-              hitSlop={10}
-              style={styles.headerButton}
-              onPress={handleDeleteExercise}>
-              <Ionicons name="trash-outline" size={20} color={theme.textSecondary} />
-            </Pressable>
+            <View style={styles.headerButtons}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Editar exercício"
+                hitSlop={10}
+                style={styles.headerButton}
+                onPress={() => setEditing(true)}>
+                <Ionicons name="create-outline" size={21} color={theme.textSecondary} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Apagar exercício"
+                hitSlop={10}
+                style={styles.headerButton}
+                onPress={handleDeleteExercise}>
+                <Ionicons name="trash-outline" size={20} color={theme.textSecondary} />
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -193,7 +212,7 @@ export default function ExerciseScreen() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View>
             <PageTitle>{exercise.name}</PageTitle>
-            {exercise.group_name && (
+            {Boolean(exercise.group_name) && (
               <Property icon="body-outline" label="Grupo">
                 {exercise.group_name}
               </Property>
@@ -243,15 +262,17 @@ export default function ExerciseScreen() {
             <Heading>Anotações</Heading>
             <TextField
               value={notes}
-              onChangeText={setNotes}
-              onBlur={() => updateExerciseNotes(db, exercise.id, notes)}
+              onChangeText={(text) => {
+                setNotes(text);
+                updateExerciseNotes(db, exercise.id, text);
+              }}
               placeholder="Ajuste do banco, pegada, como foi a execução…"
               multiline
               style={styles.notes}
             />
           </View>
 
-          {(exercise.technique || exercise.group_description) && (
+          {Boolean(exercise.technique || exercise.group_description) && (
             <Toggle title="Como fazer">
               {exercise.technique
                 .split('\n')
@@ -300,6 +321,15 @@ export default function ExerciseScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      <ExerciseSheet
+        visible={editing}
+        title="Editar exercício"
+        submitLabel="Salvar"
+        initialName={exercise.name}
+        initialGroupId={exercise.muscle_group_id}
+        onClose={() => setEditing(false)}
+        onSubmit={handleEdit}
+      />
     </ThemedView>
   );
 }
@@ -420,6 +450,7 @@ function groupByDay(sets: WorkoutSet[]) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
+  headerButtons: { flexDirection: 'row', gap: Spacing.two },
   headerButton: { paddingHorizontal: Spacing.two },
   content: {
     paddingHorizontal: Spacing.four,
