@@ -23,6 +23,15 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
+          title: 'Treinos',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? 'calendar' : 'calendar-outline'} color={color as string} size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="exercises"
+        options={{
           title: 'Exercícios',
           tabBarIcon: ({ color, size, focused }) => (
             <Ionicons name={focused ? 'barbell' : 'barbell-outline'} color={color as string} size={size} />

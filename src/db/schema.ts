@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { seedFromNotionIfEmpty } from './seed-notion';
+
 export const DATABASE_NAME = 'parceiro-cadmia.db';
 
 /**
@@ -25,6 +27,48 @@ const MIGRATIONS: string[] = [
 
   CREATE INDEX sets_exercise_performed ON sets (exercise_id, performed_at);
   `,
+  // v2: muscle groups, technique tips and workout plans (A/B/C…) with targets.
+  `
+  CREATE TABLE muscle_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name TEXT NOT NULL UNIQUE,
+    description TEXT NOT NULL DEFAULT '',
+    position INTEGER NOT NULL DEFAULT 0
+  );
+
+  ALTER TABLE exercises ADD COLUMN muscle_group_id INTEGER
+    REFERENCES muscle_groups(id) ON DELETE SET NULL;
+  ALTER TABLE exercises ADD COLUMN technique TEXT NOT NULL DEFAULT '';
+
+  CREATE TABLE plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 0,
+    position INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE workouts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+    letter TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    position INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE workout_exercises (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    workout_id INTEGER NOT NULL REFERENCES workouts(id) ON DELETE CASCADE,
+    exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0,
+    target_sets INTEGER,
+    target_reps INTEGER,
+    note TEXT NOT NULL DEFAULT ''
+  );
+
+  CREATE INDEX workout_exercises_workout ON workout_exercises (workout_id, position);
+  CREATE INDEX workout_exercises_exercise ON workout_exercises (exercise_id);
+  `,
 ];
 
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {
@@ -32,12 +76,15 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase) {
 
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const current = row?.user_version ?? 0;
-  if (current >= MIGRATIONS.length) return;
+  if (current < MIGRATIONS.length) {
+    await db.withTransactionAsync(async () => {
+      for (let version = current; version < MIGRATIONS.length; version++) {
+        await db.execAsync(MIGRATIONS[version]);
+      }
+      await db.execAsync(`PRAGMA user_version = ${MIGRATIONS.length}`);
+    });
+  }
 
-  await db.withTransactionAsync(async () => {
-    for (let version = current; version < MIGRATIONS.length; version++) {
-      await db.execAsync(MIGRATIONS[version]);
-    }
-    await db.execAsync(`PRAGMA user_version = ${MIGRATIONS.length}`);
-  });
+  // While the app is in development, start from the workouts kept in Notion.
+  if (__DEV__) await seedFromNotionIfEmpty(db);
 }

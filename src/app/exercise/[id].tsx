@@ -13,9 +13,11 @@ import {
   deleteExercise,
   deleteSet,
   getExercise,
+  listActiveTargets,
   listSets,
   updateExerciseNotes,
   type Exercise,
+  type ExerciseTarget,
   type WorkoutSet,
 } from '@/db/queries';
 import { useTheme } from '@/hooks/use-theme';
@@ -29,6 +31,7 @@ export default function ExerciseScreen() {
 
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [sets, setSets] = useState<WorkoutSet[]>([]);
+  const [targets, setTargets] = useState<ExerciseTarget[]>([]);
   const [notes, setNotes] = useState('');
   const [reps, setReps] = useState('');
   const [weight, setWeight] = useState('');
@@ -41,18 +44,22 @@ export default function ExerciseScreen() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const [found, history] = await Promise.all([
+      const [found, history, planned] = await Promise.all([
         getExercise(db, exerciseId),
         listSets(db, exerciseId),
+        listActiveTargets(db, exerciseId),
       ]);
       if (!active) return;
       setExercise(found);
       setSets(history);
+      setTargets(planned);
       setNotes(found?.notes ?? '');
       const last = history[0];
       if (last) {
         setReps(String(last.reps));
         setWeight(String(last.weight).replace('.', ','));
+      } else if (planned[0]?.target_reps) {
+        setReps(String(planned[0].target_reps));
       }
     })();
     return () => {
@@ -132,6 +139,14 @@ export default function ExerciseScreen() {
         style={styles.screen}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {(exercise.group_name || targets.length > 0) && (
+            <View style={styles.tags}>
+              {exercise.group_name && <Tag icon="body-outline" label={exercise.group_name} />}
+              {targets.map((target, index) => (
+                <Tag key={index} icon="calendar-outline" label={describeTarget(target)} />
+              ))}
+            </View>
+          )}
           <Card highlight style={styles.hero}>
             <ThemedText type="small" style={{ color: theme.accent }}>
               {lastSession ? `Última vez · ${formatDay(lastSession.sets[0].performed_at)}` : 'Primeira vez'}
@@ -210,6 +225,30 @@ export default function ExerciseScreen() {
             />
           </View>
 
+          {(exercise.technique || exercise.group_description) && (
+            <View style={styles.section}>
+              <ThemedText type="smallBold">Como fazer</ThemedText>
+              <Card style={styles.howTo}>
+                {exercise.technique
+                  .split('\n')
+                  .filter(Boolean)
+                  .map((tip, index) => (
+                    <View key={index} style={styles.tip}>
+                      <ThemedText style={{ color: theme.accent }}>•</ThemedText>
+                      <ThemedText type="small" style={styles.tipText}>
+                        {tip}
+                      </ThemedText>
+                    </View>
+                  ))}
+                {exercise.group_description ? (
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {exercise.group_description}
+                  </ThemedText>
+                ) : null}
+              </Card>
+            </View>
+          )}
+
           {previousDays.length > 0 && (
             <View style={styles.section}>
               <ThemedText type="smallBold">Histórico</ThemedText>
@@ -255,6 +294,26 @@ function SetRow({ set, number, onDelete }: { set: WorkoutSet; number: number; on
   );
 }
 
+function Tag({ icon, label }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.tag, { backgroundColor: theme.backgroundElement }]}>
+      <Ionicons name={icon} size={14} color={theme.textSecondary} />
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+    </View>
+  );
+}
+
+/** "Treino A · 4×10 · note", leaving out whatever the plan does not define. */
+function describeTarget(target: ExerciseTarget) {
+  const workout = target.letter ? `Treino ${target.letter}` : target.workout_name;
+  const scheme =
+    target.target_sets && target.target_reps ? `${target.target_sets}×${target.target_reps}` : null;
+  return [workout, scheme, target.note].filter(Boolean).join(' · ');
+}
+
 /** Sets come newest first; within a day they are shown in the order they were done. */
 function groupByDay(sets: WorkoutSet[]) {
   const days: { key: string; sets: WorkoutSet[] }[] = [];
@@ -277,6 +336,18 @@ const styles = StyleSheet.create({
   section: { gap: Spacing.two },
   steppers: { flexDirection: 'row', gap: Spacing.two },
   notes: { minHeight: 90, textAlignVertical: 'top' },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: Spacing.one,
+    borderRadius: 999,
+  },
+  howTo: { gap: Spacing.two },
+  tip: { flexDirection: 'row', gap: Spacing.two },
+  tipText: { flex: 1 },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',

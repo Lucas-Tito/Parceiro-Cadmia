@@ -1,26 +1,35 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomSheet, Button, Card, Fab, TextField } from '@/components/ui';
+import { Card, tapFeedback } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { createExercise, listExercises, type ExerciseSummary } from '@/db/queries';
+import { listPlanItems, listPlans, setActivePlan, type Plan, type WorkoutItem } from '@/db/queries';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDay, formatWeight } from '@/utils/format';
 
-export default function ExercisesScreen() {
+type Workout = {
+  id: number;
+  letter: string;
+  name: string;
+  notes: string;
+  items: WorkoutItem[];
+};
+
+export default function WorkoutsScreen() {
   const db = useSQLiteContext();
-  const theme = useTheme();
-  const [exercises, setExercises] = useState<ExerciseSummary[]>([]);
-  const [adding, setAdding] = useState(false);
-  const [newName, setNewName] = useState('');
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [items, setItems] = useState<WorkoutItem[]>([]);
 
   const load = useCallback(async () => {
-    setExercises(await listExercises(db));
+    const allPlans = await listPlans(db);
+    const active = allPlans.find((p) => p.active) ?? allPlans[0];
+    setPlans(allPlans);
+    setItems(active ? await listPlanItems(db, active.id) : []);
   }, [db]);
 
   useFocusEffect(
@@ -29,131 +38,177 @@ export default function ExercisesScreen() {
     }, [load])
   );
 
-  function closeSheet() {
-    setAdding(false);
-    setNewName('');
+  const workouts = useMemo(() => {
+    const result: Workout[] = [];
+    for (const item of items) {
+      const last = result[result.length - 1];
+      if (last?.id === item.workout_id) last.items.push(item);
+      else
+        result.push({
+          id: item.workout_id,
+          letter: item.letter,
+          name: item.workout_name,
+          notes: item.workout_notes,
+          items: [item],
+        });
+    }
+    return result;
+  }, [items]);
+
+  async function choosePlan(plan: Plan) {
+    if (plan.active) return;
+    tapFeedback();
+    await setActivePlan(db, plan.id);
+    await load();
   }
 
-  async function handleAdd() {
-    if (!newName.trim()) return;
-    const id = await createExercise(db, newName);
-    closeSheet();
-    await load();
-    router.push({ pathname: '/exercise/[id]', params: { id } });
+  if (plans.length === 0) {
+    return (
+      <ThemedView style={styles.empty}>
+        <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
+          Nenhum treino cadastrado ainda.
+        </ThemedText>
+      </ThemedView>
+    );
   }
 
   return (
     <ThemedView style={styles.screen}>
-      <FlatList
-        contentContainerStyle={styles.content}
-        data={exercises}
-        keyExtractor={(item) => String(item.id)}
-        ListEmptyComponent={<EmptyState onAdd={() => setAdding(true)} />}
-        renderItem={({ item }) => <ExerciseCard item={item} />}
-      />
-      {exercises.length > 0 && <Fab label="Novo exercício" onPress={() => setAdding(true)} />}
-
-      <BottomSheet visible={adding} onClose={closeSheet} title="Novo exercício">
-        <TextField
-          style={{ backgroundColor: theme.background }}
-          autoFocus
-          placeholder="Ex.: Supino reto, Agachamento livre"
-          value={newName}
-          onChangeText={setNewName}
-          onSubmitEditing={handleAdd}
-          returnKeyType="done"
-        />
-        <Button label="Adicionar" size="large" onPress={handleAdd} disabled={!newName.trim()} />
-      </BottomSheet>
+      <ScrollView contentContainerStyle={styles.content}>
+        {plans.length > 1 && (
+          <View style={styles.planRow}>
+            {plans.map((plan) => (
+              <PlanChip key={plan.id} plan={plan} onPress={() => choosePlan(plan)} />
+            ))}
+          </View>
+        )}
+        {workouts.map((workout) => (
+          <WorkoutCard key={workout.id} workout={workout} />
+        ))}
+      </ScrollView>
     </ThemedView>
   );
 }
 
-function ExerciseCard({ item }: { item: ExerciseSummary }) {
+function PlanChip({ plan, onPress }: { plan: Plan; onPress: () => void }) {
   const theme = useTheme();
-  const hasSet = item.last_weight !== null && item.last_performed_at !== null;
+  const selected = Boolean(plan.active);
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: item.id } })}
-      style={({ pressed }) => pressed && { opacity: 0.7, transform: [{ scale: 0.99 }] }}>
-      <Card style={styles.card}>
-        <View style={[styles.cardIcon, { backgroundColor: theme.accentSoft }]}>
-          <Ionicons name="barbell" size={22} color={theme.accent} />
-        </View>
-        <View style={styles.cardBody}>
-          <ThemedText type="default" style={styles.cardTitle} numberOfLines={1}>
-            {item.name}
-          </ThemedText>
-          {hasSet ? (
-            <ThemedText type="small" themeColor="textSecondary">
-              {formatDay(item.last_performed_at!)}
-            </ThemedText>
-          ) : (
-            <ThemedText type="small" themeColor="textSecondary">
-              Nenhuma série ainda
-            </ThemedText>
-          )}
-        </View>
-        {hasSet && (
-          <View style={styles.cardLast}>
-            <ThemedText style={styles.cardWeight}>{formatWeight(item.last_weight!)}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {item.last_reps} reps
-            </ThemedText>
-          </View>
-        )}
-        <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
-      </Card>
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[
+        styles.chip,
+        selected
+          ? { backgroundColor: theme.accent, borderColor: theme.accent }
+          : { borderColor: theme.border },
+      ]}>
+      <ThemedText type="smallBold" style={{ color: selected ? theme.onAccent : theme.text }}>
+        {plan.name}
+      </ThemedText>
     </Pressable>
   );
 }
 
-function EmptyState({ onAdd }: { onAdd: () => void }) {
+function WorkoutCard({ workout }: { workout: Workout }) {
   const theme = useTheme();
   return (
-    <View style={styles.empty}>
-      <View style={[styles.emptyIcon, { backgroundColor: theme.accentSoft }]}>
-        <Ionicons name="barbell" size={40} color={theme.accent} />
+    <View style={styles.workout}>
+      <View style={styles.workoutHeader}>
+        <View style={[styles.letter, { backgroundColor: theme.accentSoft }]}>
+          {workout.letter ? (
+            <ThemedText style={[styles.letterText, { color: theme.accent }]}>{workout.letter}</ThemedText>
+          ) : (
+            <Ionicons name="repeat" size={18} color={theme.accent} />
+          )}
+        </View>
+        <ThemedText type="default" style={styles.workoutName}>
+          {workout.name}
+        </ThemedText>
       </View>
-      <ThemedText type="default" style={styles.cardTitle}>
-        Nenhum exercício ainda
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.emptyText}>
-        Cadastre os exercícios do seu treino para registrar peso e repetições.
-      </ThemedText>
-      <Button label="Adicionar exercício" icon="add" onPress={onAdd} />
+      {workout.notes ? (
+        <ThemedText type="small" themeColor="textSecondary">
+          {workout.notes}
+        </ThemedText>
+      ) : null}
+      <Card style={styles.list}>
+        {workout.items.map((item, index) => (
+          <ItemRow key={item.item_id} item={item} first={index === 0} />
+        ))}
+      </Card>
     </View>
+  );
+}
+
+function ItemRow({ item, first }: { item: WorkoutItem; first: boolean }) {
+  const theme = useTheme();
+  const target =
+    item.target_sets && item.target_reps ? `${item.target_sets}×${item.target_reps}` : null;
+  const detail = [target, item.note].filter(Boolean).join(' · ');
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: item.exercise_id } })}
+      style={({ pressed }) => [
+        styles.row,
+        !first && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth },
+        pressed && { opacity: 0.6 },
+      ]}>
+      <View style={styles.rowBody}>
+        <ThemedText style={styles.rowTitle} numberOfLines={1}>
+          {item.exercise_name}
+        </ThemedText>
+        {detail ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {detail}
+          </ThemedText>
+        ) : null}
+      </View>
+      {item.last_weight !== null && item.last_performed_at !== null ? (
+        <View style={styles.rowLast}>
+          <ThemedText style={styles.rowWeight}>{formatWeight(item.last_weight)}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {formatDay(item.last_performed_at)}
+          </ThemedText>
+        </View>
+      ) : null}
+      <Ionicons name="chevron-forward" size={16} color={theme.textSecondary} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: Spacing.three, gap: Spacing.two, paddingBottom: 120, flexGrow: 1 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  cardIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+  content: { padding: Spacing.three, gap: Spacing.four, paddingBottom: Spacing.six },
+  planRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  chip: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  workout: { gap: Spacing.two },
+  workoutHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  letter: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardBody: { flex: 1, gap: Spacing.half },
-  cardTitle: { fontWeight: '700' },
-  cardLast: { alignItems: 'flex-end' },
-  cardWeight: { fontWeight: '700', fontSize: 17 },
-  empty: {
-    flex: 1,
+  letterText: { fontWeight: '800', fontSize: 16 },
+  workoutName: { fontWeight: '700', flex: 1 },
+  list: { paddingVertical: 0 },
+  row: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
+    gap: Spacing.two,
+    paddingVertical: Spacing.three,
   },
-  emptyIcon: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  rowBody: { flex: 1, gap: Spacing.half },
+  rowTitle: { fontWeight: '600' },
+  rowLast: { alignItems: 'flex-end' },
+  rowWeight: { fontWeight: '700' },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.four },
   emptyText: { textAlign: 'center' },
 });

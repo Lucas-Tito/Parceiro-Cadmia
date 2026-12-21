@@ -19,3 +19,7 @@ npx expo start          # aperte "w" para abrir no navegador
 - **Celular:** instale o app **Expo Go** (Play Store), conecte na mesma rede Wi-Fi do computador e leia o QR code do terminal. Se a rede bloquear, use `npx expo start --tunnel`.
 
 Os dados ficam só no aparelho (SQLite local), então o app funciona offline.
+
+### Dados de desenvolvimento
+
+Em desenvolvimento, um banco sem nenhum treino é preenchido com o conteúdo da página Fitness do Notion (`src/db/seed-notion.ts`): os grupos musculares e as dicas de execução de "Exercícios", e as divisões de 3 e 4 dias. A de 4 dias fica ativa. Os pesos dela entram como séries registradas em 10/10/2024, a última edição da página. Exercícios já criados à mão com o mesmo nome são aproveitados, com o histórico deles. As imagens do Notion não foram trazidas. Para recarregar do zero no navegador, apague os dados do site (DevTools → Application → Clear site data).

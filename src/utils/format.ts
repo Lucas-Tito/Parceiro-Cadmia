@@ -24,9 +24,9 @@ export function formatDay(iso: string) {
   const yesterday = localDayKey(new Date(Date.now() - 86_400_000).toISOString());
   if (key === today) return 'Hoje';
   if (key === yesterday) return 'Ontem';
-  return new Date(iso).toLocaleDateString('pt-BR', {
-    weekday: 'short',
-    day: '2-digit',
-    month: 'short',
-  });
+  const date = new Date(iso);
+  if (date.getFullYear() !== new Date().getFullYear()) {
+    return date.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+  }
+  return date.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short' });
 }
