@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
-import { Fonts, MaxContentWidth, Spacing } from '@/constants/theme';
+import { Fonts, MaxContentWidth, Size, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -24,6 +24,16 @@ export type IconName = ComponentProps<typeof Ionicons>['name'];
 /** Light vibration on the phone; nothing on web. */
 export function tapFeedback() {
   if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+}
+
+/** The small "tick" felt while dragging a value. */
+export function tickFeedback() {
+  if (Platform.OS !== 'web') Haptics.selectionAsync();
+}
+
+/** Stronger confirmation, for logging a set. */
+export function successFeedback() {
+  if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 }
 
 /** Big serif page title, like the title of a Notion page. `top` clears the status bar. */
@@ -41,7 +51,7 @@ export function PageTitle({ children, top }: { children: ReactNode; top?: boolea
 /** Small uppercase label that opens a block, such as a muscle group or a day. */
 export function Heading({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
   return (
-    <ThemedText type="smallBold" themeColor="textSecondary" style={[styles.heading, style]}>
+    <ThemedText themeColor="textSecondary" style={[styles.heading, style]}>
       {children}
     </ThemedText>
   );
@@ -58,28 +68,8 @@ export function Callout({
   const theme = useTheme();
   return (
     <View style={[styles.callout, { backgroundColor: theme.backgroundElement }]}>
-      <Ionicons name={icon} size={16} color={theme.textSecondary} style={styles.calloutIcon} />
-      <ThemedText type="small" style={styles.flex}>
-        {children}
-      </ThemedText>
-    </View>
-  );
-}
-
-/** "Label    value" line, like the properties under a Notion page title. */
-export function Property({ icon, label, children }: { icon: IconName; label: string; children: ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.property}>
-      <View style={styles.propertyLabel}>
-        <Ionicons name={icon} size={15} color={theme.textSecondary} />
-        <ThemedText type="small" themeColor="textSecondary">
-          {label}
-        </ThemedText>
-      </View>
-      <ThemedText type="small" style={styles.flex}>
-        {children}
-      </ThemedText>
+      <Ionicons name={icon} size={20} color={theme.textSecondary} style={styles.calloutIcon} />
+      <ThemedText style={[styles.body, styles.flex]}>{children}</ThemedText>
     </View>
   );
 }
@@ -89,14 +79,14 @@ export function Toggle({ title, children }: { title: string; children: ReactNode
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   return (
-    <View style={styles.toggle}>
+    <View>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(!open)}
         style={({ pressed }) => [styles.toggleHeader, pressed && styles.pressed]}>
-        <Ionicons name={open ? 'caret-down' : 'caret-forward'} size={14} color={theme.textSecondary} />
-        <ThemedText type="smallBold">{title}</ThemedText>
+        <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={20} color={theme.textSecondary} />
+        <ThemedText style={styles.toggleTitle}>{title}</ThemedText>
       </Pressable>
       {open && <View style={styles.toggleBody}>{children}</View>}
     </View>
@@ -107,15 +97,15 @@ type ButtonProps = {
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  variant?: 'primary' | 'quiet';
+  /** primary: filled accent; outline: bordered; quiet: gray text only. */
+  variant?: 'primary' | 'outline' | 'quiet';
   icon?: IconName;
 };
 
-/** Primary is a filled accent button; quiet is a gray text action such as "+ Adicionar série". */
 export function Button({ label, onPress, disabled, variant = 'primary', icon }: ButtonProps) {
   const theme = useTheme();
-  const primary = variant === 'primary';
-  const foreground = primary ? theme.onAccent : theme.textSecondary;
+  const foreground =
+    variant === 'primary' ? theme.onAccent : variant === 'outline' ? theme.text : theme.textSecondary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -123,13 +113,13 @@ export function Button({ label, onPress, disabled, variant = 'primary', icon }: 
       disabled={disabled}
       style={({ pressed }) => [
         styles.button,
-        primary ? { backgroundColor: theme.accent } : styles.buttonQuiet,
+        variant === 'primary' && { backgroundColor: theme.accent },
+        variant === 'outline' && { borderWidth: 1, borderColor: theme.border },
+        variant === 'quiet' && styles.buttonQuiet,
         (pressed || disabled) && { opacity: disabled ? 0.4 : 0.6 },
       ]}>
-      {icon && <Ionicons name={icon} size={18} color={foreground} />}
-      <ThemedText type="smallBold" style={{ color: foreground }}>
-        {label}
-      </ThemedText>
+      {icon && <Ionicons name={icon} size={22} color={foreground} />}
+      <ThemedText style={[styles.buttonLabel, { color: foreground }]}>{label}</ThemedText>
     </Pressable>
   );
 }
@@ -149,6 +139,39 @@ export function TextField({ style, ...props }: TextInputProps) {
 export function Rule() {
   const theme = useTheme();
   return <View style={[styles.rule, { backgroundColor: theme.border }]} />;
+}
+
+/** Two or more options side by side, one selected, like iOS's segmented control. */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.segmented, { backgroundColor: theme.backgroundElement }]}>
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            onPress={() => onChange(option.value)}
+            style={[styles.segment, selected && { backgroundColor: theme.background }]}>
+            <ThemedText
+              style={[styles.segmentLabel, { color: selected ? theme.text : theme.textSecondary }]}>
+              {option.label}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
 }
 
 /** Panel that slides up from the bottom, over a dimmed screen. */
@@ -192,50 +215,65 @@ export function BottomSheet({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   pressed: { opacity: 0.6 },
+  body: { fontSize: Size.body, lineHeight: 24 },
   pageTitle: {
     fontFamily: Fonts.serif,
-    fontSize: 32,
-    lineHeight: 40,
+    fontSize: 34,
+    lineHeight: 42,
     fontWeight: '700',
     paddingTop: Spacing.three,
-    paddingBottom: Spacing.one,
   },
   heading: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
   callout: {
     flexDirection: 'row',
-    gap: Spacing.two,
-    padding: Spacing.two + Spacing.one,
-    borderRadius: 6,
+    gap: Spacing.two + 2,
+    padding: Spacing.three,
+    borderRadius: 10,
   },
   calloutIcon: { marginTop: 2 },
-  property: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.two, paddingVertical: 3 },
-  propertyLabel: { flexDirection: 'row', alignItems: 'center', gap: 6, width: 104 },
-  toggle: { gap: Spacing.two },
-  toggleHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: Spacing.one },
-  toggleBody: { paddingLeft: 20, gap: Spacing.two },
+  toggleHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    minHeight: Size.touch,
+  },
+  toggleTitle: { fontSize: Size.body, lineHeight: 24, fontWeight: '700' },
+  toggleBody: { gap: Spacing.three, paddingBottom: Spacing.two },
   button: {
     flexDirection: 'row',
     gap: Spacing.two,
-    paddingVertical: Spacing.two + 2,
+    minHeight: Size.touch,
     paddingHorizontal: Spacing.three,
-    borderRadius: 6,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   buttonQuiet: { paddingHorizontal: 0, justifyContent: 'flex-start' },
+  buttonLabel: { fontSize: Size.body, lineHeight: 24, fontWeight: '700' },
   input: {
-    fontSize: 16,
-    paddingVertical: Spacing.two + 2,
+    fontSize: Size.body,
+    minHeight: Size.touch,
+    paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.three,
-    borderRadius: 6,
+    borderRadius: 10,
     borderWidth: 1,
   },
   rule: { height: StyleSheet.hairlineWidth },
+  segmented: { flexDirection: 'row', borderRadius: 12, padding: 4, gap: 4 },
+  segment: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentLabel: { fontSize: Size.body, lineHeight: 24, fontWeight: '700' },
   sheetBackdrop: {
     flex: 1,
     justifyContent: 'flex-end',
@@ -245,13 +283,13 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxWidth: MaxContentWidth,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
     borderTopWidth: 1,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.two,
     gap: Spacing.three,
   },
-  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2 },
-  sheetTitle: { fontFamily: Fonts.serif, fontSize: 20, lineHeight: 28, fontWeight: '700' },
+  sheetHandle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3 },
+  sheetTitle: { fontFamily: Fonts.serif, fontSize: 24, lineHeight: 32, fontWeight: '700' },
 });

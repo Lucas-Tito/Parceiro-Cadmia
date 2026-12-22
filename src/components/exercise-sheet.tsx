@@ -16,6 +16,8 @@ type Props = {
   initialGroupId?: number | null;
   onClose: () => void;
   onSubmit: (name: string, groupId: number | null) => void;
+  /** When given, the sheet also offers to delete the exercise. */
+  onDelete?: () => void;
 };
 
 /** Name and muscle group of an exercise, used both to create and to edit one. */
@@ -27,6 +29,7 @@ export function ExerciseSheet({
   initialGroupId = null,
   onClose,
   onSubmit,
+  onDelete,
 }: Props) {
   const db = useSQLiteContext();
   const [groups, setGroups] = useState<MuscleGroup[]>([]);
@@ -84,6 +87,9 @@ export function ExerciseSheet({
         </View>
       )}
       <Button label={submitLabel} onPress={submit} disabled={!name.trim()} />
+      {onDelete && (
+        <Button variant="quiet" icon="trash-outline" label="Apagar exercício" onPress={onDelete} />
+      )}
     </BottomSheet>
   );
 }

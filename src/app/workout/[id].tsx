@@ -15,7 +15,7 @@ import {
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomSheet, Button, Heading, PageTitle, Rule, TextField } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
+import { Size, Spacing } from '@/constants/theme';
 import {
   addWorkoutEntry,
   createExercise,
@@ -105,9 +105,8 @@ export default function EditWorkoutScreen() {
 
   async function handleDeleteWorkout() {
     if (!workout) return;
-    const title = [workout.letter, workout.name].filter(Boolean).join(' · ');
     const ok = await confirm(
-      `Apagar o treino "${title}"?`,
+      `Apagar o treino "${workout.name || 'Sem nome'}"?`,
       'Os exercícios e o histórico deles continuam salvos; só o treino sai da divisão.'
     );
     if (!ok) return;
@@ -129,7 +128,7 @@ export default function EditWorkoutScreen() {
               hitSlop={10}
               style={styles.headerButton}
               onPress={handleDeleteWorkout}>
-              <Ionicons name="trash-outline" size={20} color={theme.textSecondary} />
+              <Ionicons name="trash-outline" size={24} color={theme.textSecondary} />
             </Pressable>
           ),
         }}
@@ -141,25 +140,14 @@ export default function EditWorkoutScreen() {
           <PageTitle>Editar treino</PageTitle>
 
           <View style={styles.fields}>
-            <View style={styles.nameRow}>
-              <View style={styles.letterField}>
-                <Heading>Letra</Heading>
-                <TextField
-                  value={workout.letter}
-                  onChangeText={(letter) => editWorkout({ letter })}
-                  placeholder="A"
-                  autoCapitalize="characters"
-                  maxLength={3}
-                />
-              </View>
-              <View style={styles.flex}>
-                <Heading>Nome</Heading>
-                <TextField
-                  value={workout.name}
-                  onChangeText={(name) => editWorkout({ name })}
-                  placeholder="Ex.: Costas e bíceps"
-                />
-              </View>
+            <View style={styles.field}>
+              <Heading>Nome</Heading>
+              <TextField
+                autoFocus={workout.name === ''}
+                value={workout.name}
+                onChangeText={(name) => editWorkout({ name })}
+                placeholder="Ex.: Costas e bíceps"
+              />
             </View>
             <View style={styles.field}>
               <Heading>Observações</Heading>
@@ -189,7 +177,9 @@ export default function EditWorkoutScreen() {
                 <Rule />
               </View>
             ))}
-            <Button variant="quiet" icon="add" label="Adicionar exercício" onPress={() => setPicking(true)} />
+            <View style={styles.addButton}>
+              <Button variant="outline" icon="add" label="Adicionar exercício" onPress={() => setPicking(true)} />
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -231,20 +221,22 @@ function EntryEditor({ entry, isFirst, isLast, onChange, onMove, onRemove }: Ent
           value={entry.target_sets}
           onChange={(target_sets) => onChange({ target_sets })}
         />
-        <ThemedText themeColor="textSecondary">×</ThemedText>
+        <ThemedText themeColor="textSecondary" style={styles.times}>
+          ×
+        </ThemedText>
         <NumberCell
           label="Reps"
           value={entry.target_reps}
           onChange={(target_reps) => onChange({ target_reps })}
         />
-        <TextInput
-          value={entry.note}
-          onChangeText={(note) => onChange({ note })}
-          placeholder="Observação"
-          placeholderTextColor={theme.textSecondary}
-          style={[styles.noteInput, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-        />
       </View>
+      <TextInput
+        value={entry.note}
+        onChangeText={(note) => onChange({ note })}
+        placeholder="Observação (ex.: peso de cada lado)"
+        placeholderTextColor={theme.textSecondary}
+        style={[styles.noteInput, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+      />
     </View>
   );
 }
@@ -260,19 +252,24 @@ function NumberCell({
 }) {
   const theme = useTheme();
   return (
-    <TextInput
-      accessibilityLabel={label}
-      value={value === null ? '' : String(value)}
-      onChangeText={(text) => {
-        const digits = text.replace(/\D/g, '');
-        onChange(digits === '' ? null : Number(digits));
-      }}
-      keyboardType="number-pad"
-      placeholder={label}
-      placeholderTextColor={theme.textSecondary}
-      selectTextOnFocus
-      style={[styles.numberCell, { color: theme.text, backgroundColor: theme.backgroundElement }]}
-    />
+    <View style={styles.numberField}>
+      <ThemedText themeColor="textSecondary" style={styles.numberLabel}>
+        {label}
+      </ThemedText>
+      <TextInput
+        accessibilityLabel={label}
+        value={value === null ? '' : String(value)}
+        onChangeText={(text) => {
+          const digits = text.replace(/\D/g, '');
+          onChange(digits === '' ? null : Number(digits));
+        }}
+        keyboardType="number-pad"
+        placeholder="–"
+        placeholderTextColor={theme.textSecondary}
+        selectTextOnFocus
+        style={[styles.numberCell, { color: theme.text, backgroundColor: theme.backgroundElement }]}
+      />
+    </View>
   );
 }
 
@@ -296,7 +293,7 @@ function IconButton({
       hitSlop={6}
       onPress={onPress}
       style={({ pressed }) => [styles.iconButton, (pressed || disabled) && { opacity: disabled ? 0.25 : 0.6 }]}>
-      <Ionicons name={icon} size={18} color={theme.textSecondary} />
+      <Ionicons name={icon} size={24} color={theme.textSecondary} />
     </Pressable>
   );
 }
@@ -363,8 +360,10 @@ function ExercisePicker({
           <Pressable
             onPress={createAndPick}
             style={({ pressed }) => [styles.pickerRow, pressed && { backgroundColor: theme.backgroundElement }]}>
-            <Ionicons name="add" size={18} color={theme.accent} />
-            <ThemedText style={{ color: theme.accent }}>Criar “{search.trim()}”</ThemedText>
+            <Ionicons name="add" size={24} color={theme.accent} />
+            <ThemedText style={[styles.pickerName, { color: theme.accent }]}>
+              Criar “{search.trim()}”
+            </ThemedText>
           </Pressable>
         )}
         {matches.map((exercise) => (
@@ -372,10 +371,10 @@ function ExercisePicker({
             key={exercise.id}
             onPress={() => onPick(exercise.id)}
             style={({ pressed }) => [styles.pickerRow, pressed && { backgroundColor: theme.backgroundElement }]}>
-            <ThemedText style={styles.flex} numberOfLines={1}>
+            <ThemedText style={[styles.flex, styles.pickerName]} numberOfLines={1}>
               {exercise.name}
             </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
+            <ThemedText themeColor="textSecondary" style={styles.pickerGroup}>
               {exercise.group_name ?? ''}
             </ThemedText>
           </Pressable>
@@ -396,41 +395,51 @@ function normalize(text: string) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   flex: { flex: 1 },
-  headerButton: { paddingHorizontal: Spacing.two },
+  headerButton: { padding: Spacing.two },
   content: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.six, gap: Spacing.four },
   fields: { gap: Spacing.three },
   field: { gap: Spacing.two },
-  nameRow: { flexDirection: 'row', gap: Spacing.three },
-  letterField: { width: 72, gap: Spacing.two },
-  notes: { minHeight: 64, textAlignVertical: 'top' },
+  notes: { minHeight: 80, textAlignVertical: 'top' },
   listHeading: { paddingBottom: Spacing.two },
-  entry: { paddingVertical: Spacing.two + 2, gap: Spacing.two },
+  addButton: { paddingTop: Spacing.three },
+  entry: { paddingVertical: Spacing.three, gap: Spacing.three },
   entryHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
-  entryName: { flex: 1, fontSize: 15, fontWeight: '600' },
-  entryFields: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  entryName: { flex: 1, fontSize: Size.body, lineHeight: 24, fontWeight: '700' },
+  entryFields: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
+  times: { fontSize: Size.body, lineHeight: Size.touch },
+  numberField: { gap: Spacing.one },
+  numberLabel: { fontSize: 14, lineHeight: 18 },
   numberCell: {
-    width: 64,
+    width: 88,
+    height: Size.touch,
     textAlign: 'center',
-    fontSize: 15,
-    paddingVertical: Spacing.two,
-    borderRadius: 6,
+    fontSize: 22,
+    fontWeight: '700',
+    borderRadius: 10,
     fontVariant: ['tabular-nums'],
   },
   noteInput: {
-    flex: 1,
-    fontSize: 14,
+    fontSize: Size.detail,
+    minHeight: 48,
     paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.two + 2,
-    borderRadius: 6,
+    paddingHorizontal: Spacing.three,
+    borderRadius: 10,
   },
-  iconButton: { padding: Spacing.one + 2 },
-  pickerList: { maxHeight: 360 },
+  iconButton: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerList: { maxHeight: 400 },
   pickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-    paddingVertical: Spacing.two + 2,
+    minHeight: Size.touch,
     paddingHorizontal: Spacing.one,
-    borderRadius: 6,
+    borderRadius: 8,
   },
+  pickerName: { fontSize: Size.body, lineHeight: 24 },
+  pickerGroup: { fontSize: 14, lineHeight: 20 },
 });

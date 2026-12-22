@@ -72,5 +72,18 @@ export const Spacing = {
   six: 64,
 } as const;
 
+/**
+ * The app is used mid-workout, at a glance and with sweaty hands: text and touch
+ * targets are larger than usual so it is quick to read and hard to miss.
+ */
+export const Size = {
+  /** Minimum height of anything tappable. */
+  touch: 56,
+  /** Body text: names in lists, buttons, fields. */
+  body: 18,
+  /** Secondary text under a name. */
+  detail: 16,
+} as const;
+
 /** On web the app is shown in a phone-sized column, so it reads as an app. */
 export const MaxContentWidth = 480;

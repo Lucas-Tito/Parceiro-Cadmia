@@ -21,34 +21,26 @@ export default function TabsLayout() {
             borderTopWidth: StyleSheet.hairlineWidth,
             elevation: 0,
           },
-          Platform.OS === 'web' && { height: 64, paddingBottom: 8, paddingTop: 6 },
+          Platform.OS === 'web' && { height: 72, paddingBottom: 10, paddingTop: 8 },
         ],
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarIconStyle: { transform: [{ scale: 1.15 }] },
+        tabBarLabelStyle: { fontSize: 13, fontWeight: '700' },
       }}>
       <Tabs.Screen
         name="index"
         options={{
           title: 'Treinos',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'calendar' : 'calendar-outline'} color={color as string} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="exercises"
-        options={{
-          title: 'Exercícios',
-          tabBarIcon: ({ color, size, focused }) => (
             <Ionicons name={focused ? 'barbell' : 'barbell-outline'} color={color as string} size={size} />
           ),
         }}
       />
       <Tabs.Screen
-        name="history"
+        name="edit"
         options={{
-          title: 'Histórico',
+          title: 'Editar',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'time' : 'time-outline'} color={color as string} size={size} />
+            <Ionicons name={focused ? 'create' : 'create-outline'} color={color as string} size={size} />
           ),
         }}
       />

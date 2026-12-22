@@ -95,6 +95,11 @@ const MIGRATIONS: string[] = [
 
   DROP TABLE barra_target;
   `,
+  // v4: workouts are identified by name only; the letter column stays but is no longer used.
+  `
+  UPDATE workouts SET name = 'Treino ' || letter WHERE trim(name) = '' AND trim(letter) <> '';
+  UPDATE workouts SET letter = '';
+  `,
 ];
 
 export async function migrateDbIfNeeded(db: SQLiteDatabase) {

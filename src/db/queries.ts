@@ -10,7 +10,7 @@ export type Exercise = {
   group_description: string | null;
 };
 
-export type ExerciseSummary = Pick<Exercise, 'id' | 'name' | 'group_name'> & {
+export type ExerciseSummary = Pick<Exercise, 'id' | 'name' | 'muscle_group_id' | 'group_name'> & {
   last_weight: number | null;
   last_reps: number | null;
   last_performed_at: string | null;
@@ -26,7 +26,7 @@ export type WorkoutSet = {
 
 export function listExercises(db: SQLiteDatabase) {
   return db.getAllAsync<ExerciseSummary>(`
-    SELECT e.id, e.name, g.name AS group_name,
+    SELECT e.id, e.name, e.muscle_group_id, g.name AS group_name,
            s.weight AS last_weight, s.reps AS last_reps, s.performed_at AS last_performed_at
     FROM exercises e
     LEFT JOIN muscle_groups g ON g.id = e.muscle_group_id
@@ -92,19 +92,6 @@ export function listSets(db: SQLiteDatabase, exerciseId: number) {
   );
 }
 
-export type RecentSet = WorkoutSet & { exercise_name: string };
-
-/** Latest sets across all exercises, newest first, for the history tab. */
-export function listRecentSets(db: SQLiteDatabase, limit = 300) {
-  return db.getAllAsync<RecentSet>(
-    `SELECT s.*, e.name AS exercise_name
-     FROM sets s JOIN exercises e ON e.id = s.exercise_id
-     ORDER BY s.performed_at DESC, s.id DESC
-     LIMIT ?`,
-    limit
-  );
-}
-
 export async function addSet(db: SQLiteDatabase, exerciseId: number, reps: number, weight: number) {
   await db.runAsync(
     'INSERT INTO sets (exercise_id, reps, weight) VALUES (?, ?, ?)',
@@ -154,28 +141,37 @@ export async function deletePlan(db: SQLiteDatabase, id: number) {
   }
 }
 
-export type WorkoutInfo = { id: number; plan_id: number; letter: string; name: string; notes: string };
+export type WorkoutInfo = {
+  id: number;
+  plan_id: number;
+  name: string;
+  notes: string;
+  exercise_count: number;
+};
 
 export function listWorkouts(db: SQLiteDatabase, planId: number) {
   return db.getAllAsync<WorkoutInfo>(
-    'SELECT id, plan_id, letter, name, notes FROM workouts WHERE plan_id = ? ORDER BY position, id',
+    `SELECT w.id, w.plan_id, w.name, w.notes,
+            (SELECT COUNT(*) FROM workout_exercises we WHERE we.workout_id = w.id) AS exercise_count
+     FROM workouts w WHERE w.plan_id = ? ORDER BY w.position, w.id`,
     planId
   );
 }
 
 export function getWorkout(db: SQLiteDatabase, id: number) {
   return db.getFirstAsync<WorkoutInfo>(
-    'SELECT id, plan_id, letter, name, notes FROM workouts WHERE id = ?',
+    `SELECT w.id, w.plan_id, w.name, w.notes,
+            (SELECT COUNT(*) FROM workout_exercises we WHERE we.workout_id = w.id) AS exercise_count
+     FROM workouts w WHERE w.id = ?`,
     id
   );
 }
 
-export async function createWorkout(db: SQLiteDatabase, planId: number, letter: string, name: string) {
+export async function createWorkout(db: SQLiteDatabase, planId: number, name: string) {
   const result = await db.runAsync(
-    `INSERT INTO workouts (plan_id, letter, name, position)
-     VALUES (?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM workouts WHERE plan_id = ?))`,
+    `INSERT INTO workouts (plan_id, name, position)
+     VALUES (?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM workouts WHERE plan_id = ?))`,
     planId,
-    letter,
     name,
     planId
   );
@@ -185,11 +181,10 @@ export async function createWorkout(db: SQLiteDatabase, planId: number, letter: 
 export async function updateWorkout(
   db: SQLiteDatabase,
   id: number,
-  fields: { letter: string; name: string; notes: string }
+  fields: { name: string; notes: string }
 ) {
   await db.runAsync(
-    'UPDATE workouts SET letter = ?, name = ?, notes = ? WHERE id = ?',
-    fields.letter.trim(),
+    'UPDATE workouts SET name = ?, notes = ? WHERE id = ?',
     fields.name.trim(),
     fields.notes.trim(),
     id
@@ -258,7 +253,6 @@ export async function reorderWorkoutEntries(db: SQLiteDatabase, orderedIds: numb
 
 export type WorkoutItem = {
   workout_id: number;
-  letter: string;
   workout_name: string;
   workout_notes: string;
   item_id: number;
@@ -275,7 +269,7 @@ export type WorkoutItem = {
 /** Every exercise of every workout in a plan, in plan order, with the last set logged. */
 export function listPlanItems(db: SQLiteDatabase, planId: number) {
   return db.getAllAsync<WorkoutItem>(
-    `SELECT w.id AS workout_id, w.letter, w.name AS workout_name, w.notes AS workout_notes,
+    `SELECT w.id AS workout_id, w.name AS workout_name, w.notes AS workout_notes,
             we.id AS item_id, e.id AS exercise_id, e.name AS exercise_name,
             we.target_sets, we.target_reps, we.note,
             s.weight AS last_weight, s.reps AS last_reps, s.performed_at AS last_performed_at
@@ -293,7 +287,6 @@ export function listPlanItems(db: SQLiteDatabase, planId: number) {
 }
 
 export type ExerciseTarget = {
-  letter: string;
   workout_name: string;
   target_sets: number | null;
   target_reps: number | null;
@@ -303,7 +296,7 @@ export type ExerciseTarget = {
 /** Where the exercise appears in the active plan, with the planned sets and reps. */
 export function listActiveTargets(db: SQLiteDatabase, exerciseId: number) {
   return db.getAllAsync<ExerciseTarget>(
-    `SELECT w.letter, w.name AS workout_name, we.target_sets, we.target_reps, we.note
+    `SELECT w.name AS workout_name, we.target_sets, we.target_reps, we.note
      FROM workout_exercises we
      JOIN workouts w ON w.id = we.workout_id
      JOIN plans p ON p.id = w.plan_id

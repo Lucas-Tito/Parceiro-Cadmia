@@ -9,7 +9,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 type SeedGroup = { name: string; description?: string };
 type SeedExercise = { name: string; group: string; technique?: string[] };
 type SeedItem = { exercise: string; sets?: number; reps?: number; weight?: number; note?: string };
-type SeedWorkout = { letter: string; name: string; notes?: string; items: SeedItem[] };
+type SeedWorkout = { name: string; notes?: string; items: SeedItem[] };
 type SeedPlan = { name: string; active: boolean; workouts: SeedWorkout[]; performedAt?: string };
 
 const GROUPS: SeedGroup[] = [
@@ -309,7 +309,6 @@ const PLANS: SeedPlan[] = [
     performedAt: '2024-10-10T15:00:00.000Z',
     workouts: [
       {
-        letter: '',
         name: 'Panturrilha',
         notes: 'Segurar estendido 5 s.',
         items: [
@@ -318,7 +317,6 @@ const PLANS: SeedPlan[] = [
         ],
       },
       {
-        letter: 'A',
         name: 'Costas e bíceps',
         notes: 'Bíceps: dedo mindinho para fora.',
         items: [
@@ -339,7 +337,6 @@ const PLANS: SeedPlan[] = [
         ],
       },
       {
-        letter: 'B',
         name: 'Peito, tríceps e ombro',
         items: [
           { exercise: 'Supino Reto', weight: 30, sets: 3, reps: 10 },
@@ -364,7 +361,6 @@ const PLANS: SeedPlan[] = [
         ],
       },
       {
-        letter: 'C',
         name: 'Quadríceps',
         items: [
           { exercise: 'Agachamento Livre', weight: 50, sets: 4, reps: 10 },
@@ -375,7 +371,6 @@ const PLANS: SeedPlan[] = [
         ],
       },
       {
-        letter: 'D',
         name: 'Posterior de coxa',
         notes:
           'Concentrar o peso no calcanhar, subir devagar com a coluna reta e fazer adução na subida (afastar os joelhos).',
@@ -394,7 +389,6 @@ const PLANS: SeedPlan[] = [
     active: false,
     workouts: [
       {
-        letter: 'A',
         name: 'Costas, bíceps, antebraço e panturrilha',
         items: [
           { exercise: 'Puxador Frente' },
@@ -406,7 +400,6 @@ const PLANS: SeedPlan[] = [
         ],
       },
       {
-        letter: 'B',
         name: 'Peito, tríceps e ombro',
         items: [
           { exercise: 'Supino Reto' },
@@ -418,7 +411,6 @@ const PLANS: SeedPlan[] = [
         ],
       },
       {
-        letter: 'C',
         name: 'Quadríceps, posterior e glúteo',
         items: [
           { exercise: 'Hack Machine' },
@@ -486,9 +478,8 @@ export async function seedFromNotionIfEmpty(db: SQLiteDatabase) {
       );
       for (const [workoutPosition, workout] of plan.workouts.entries()) {
         const workoutResult = await db.runAsync(
-          'INSERT INTO workouts (plan_id, letter, name, notes, position) VALUES (?, ?, ?, ?, ?)',
+          'INSERT INTO workouts (plan_id, name, notes, position) VALUES (?, ?, ?, ?)',
           planResult.lastInsertRowId,
-          workout.letter,
           workout.name,
           workout.notes ?? '',
           workoutPosition
